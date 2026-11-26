@@ -1,4 +1,4 @@
-# StyleSense: AI-Powered On-Device Biometric Colorimetry & Explainable Wardrobe Personalization
+# StyleSense: Autonomous On-Device Biometric Colorimetry and Explainable Wardrobe Personalization
 
 **BSc (Hons) Computer Science — Final Year Project (6COSC023C)**  
 *School of Computer Science and Engineering, University of Westminster (UK)*  
@@ -18,7 +18,7 @@ StyleSense is an edge-native, privacy-preserving mobile computer vision applicat
 * **Illuminant Normalization (CIE D65):** Planckian chromatic adaptation coupled with bilateral filtering to decouple domestic lighting variations (2700K–6500K) to achieve $\text{Mean } \Delta E_{00} < 2.5$.
 * **Biophysical Multi-ROI Colorimetry:** Closed-form spectrophotometric calculation of Individual Typology Angle ($\text{ITA}^\circ$), Melanin Index ($\text{MI}$), and Erythema Index ($\text{EI}$) isolating cheeks, forehead, and infraorbital periorbital tissue.
 * **12-Season Personal Color Flow Theory:** Continuous multi-attribute classification across hue, value, and chroma coordinates.
-* **Combinatorial Greedy Submodular Capsule Wardrobe Engine (Layer 2):** Curates a personalized 10-piece capsule wardrobe from a curated $N=60$ catalogue maximizing:
+* **Combinatorial Greedy Submodular Capsule Wardrobe Engine (Layer 2):** Curates a personalized 10-piece capsule wardrobe from a curated $N=95$ catalogue (60 base descriptors, 10 dresses, and 25 men's tailoring pieces) maximizing:
   $$F(S) = 0.45 \cdot H_{\text{Matsuda}}(S) + 0.35 \cdot C_{\text{Silhouette}}(S) + 0.20 \cdot V_{\text{Versatility}}(S)$$
   with pre-computed relational compatibility lookup matrices (Appendix O Table O.1).
 * **Two-Garment Mix & Match Pairing:** Real-time mutual Matsuda color harmony analysis between blouse/top and skirt/trousers with curated jewelry metal recommendations.
@@ -30,7 +30,7 @@ StyleSense is an edge-native, privacy-preserving mobile computer vision applicat
 
 ### Prerequisites
 * Android Studio Iguana / Ladybug or newer
-* Android SDK (API 31+ / Android 12+)
+* Android SDK (API 28+ / Android 9+, profiled on API 31+ / Android 12+)
 * Java / JDK 17+ or OpenJDK 25 (bundled in Android Studio JBR)
 
 ### Build & Run
