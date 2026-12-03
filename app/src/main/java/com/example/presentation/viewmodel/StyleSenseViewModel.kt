@@ -167,7 +167,7 @@ class StyleSenseViewModel @Inject constructor(
     fun onFacePhotoSelected(uri: Uri) {
         viewModelScope.launch {
             _uiState.update { it.copy(isAnalyzing = true, errorMessage = null) }
-            val result = PhotoPickerManager.analyzeVolatileFacePhoto(getApplication(), uri)
+            val result = PhotoPickerManager.analyzeVolatileFacePhoto(getApplication(), uri, biometricProcessor)
             result.onSuccess { metrics ->
                 val classification = SeasonClassifier.classifyBiometrics(metrics)
                 applyClassificationAndPersist(classification, metrics)
@@ -253,7 +253,14 @@ class StyleSenseViewModel @Inject constructor(
             _uiState.update { it.copy(isAnalyzing = true, errorMessage = null) }
             val result = PhotoPickerManager.digitizeGarmentPhoto(getApplication(), uri)
             result.onSuccess { analysis ->
-                _uiState.update { it.copy(scannedGarment = analysis, isAnalyzing = false) }
+                _uiState.update {
+                    it.copy(
+                        scannedGarment = analysis,
+                        scannedGarmentUri = uri,
+                        selectedWardrobeItem = null,
+                        isAnalyzing = false
+                    )
+                }
                 // Immediately evaluate outfit against current season & occasion
                 evaluateCurrentOutfit(analysis.dominantColors)
             }.onFailure { err ->
@@ -311,7 +318,13 @@ class StyleSenseViewModel @Inject constructor(
             ColorSwatch("Secondary", item.secondaryHex, androidx.compose.ui.graphics.Color.LightGray)
         }
         val colors = listOf(color1, color2)
-        _uiState.update { it.copy(selectedWardrobeItem = item) }
+        _uiState.update {
+            it.copy(
+                selectedWardrobeItem = item,
+                scannedGarment = null,
+                scannedGarmentUri = null
+            )
+        }
         evaluateCurrentOutfit(colors)
         navigateTo(AppDestination.OUTFIT_EVALUATION)
     }

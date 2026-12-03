@@ -30,7 +30,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class CameraManager @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val biometricProcessor: BiometricProcessor
 ) {
     companion object {
@@ -202,7 +202,8 @@ class CameraManager @Inject constructor(
         // Colorimetric feature extraction strictly in volatile RAM
         val metrics = biometricProcessor.processVolatileBitmap(scaledBitmap)
 
-        // UK GDPR Article 9: Purge volatile memory immediately
+        // UK GDPR Article 9: Zero-fill and purge volatile memory immediately
+        scaledBitmap.eraseColor(0)
         scaledBitmap.recycle()
 
         onMetricsExtracted(metrics)

@@ -1,5 +1,6 @@
 package com.example.presentation.viewmodel
 
+import android.net.Uri
 import com.example.data.local.entity.WardrobeItemEntity
 import com.example.domain.classifier.ClassificationResult
 import com.example.domain.colorimetry.DominantColorExtractor
@@ -23,6 +24,7 @@ data class StyleSenseUiState(
     val activeSilhouette: BodySilhouette? = BodySilhouette.HOURGLASS,
     val selectedOccasion: Occasion = Occasion.BUSINESS_INTERVIEW,
     val scannedGarment: DominantColorExtractor.GarmentAnalysis? = null,
+    val scannedGarmentUri: Uri? = null,
     val outfitMatchResult: OutfitMatchResult? = null,
     val wardrobeItems: List<WardrobeItemEntity> = emptyList(),
     val selectedWardrobeItem: WardrobeItemEntity? = null,

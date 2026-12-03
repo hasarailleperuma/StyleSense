@@ -6,6 +6,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -21,10 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.example.domain.colorimetry.DominantColorExtractor
 import com.example.domain.model.*
 import java.util.Locale
@@ -39,10 +45,13 @@ fun OutfitMatcherScreen(
     onGarmentPhotoSelected: (Uri) -> Unit,
     onSaveToWardrobe: (name: String, category: GarmentCategory) -> Unit,
     modifier: Modifier = Modifier,
+    scannedGarmentUri: Uri? = null,
     activeSilhouette: BodySilhouette? = null,
     onSelectSilhouette: ((BodySilhouette) -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
+    var showFullGarmentPreview by remember { mutableStateOf(false) }
     var garmentNameInput by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(GarmentCategory.TOPS) }
     var selectedModeTab by remember { mutableStateOf(0) } // 0 = Single Garment, 1 = Pair Top & Bottom, 2 = Dress/Suit + Layer
@@ -100,8 +109,9 @@ fun OutfitMatcherScreen(
         }
     }
 
-    LaunchedEffect(scannedGarment) {
+    LaunchedEffect(scannedGarment, scannedGarmentUri) {
         if (scannedGarment != null) {
+            selectedModeTab = 0
             selectedCategory = scannedGarment.category
             garmentNameInput = "${scannedGarment.category.displayName.substringBefore("&").trim()} in ${scannedGarment.dominantColors.firstOrNull()?.name ?: "Color"}"
         }
@@ -546,7 +556,7 @@ fun OutfitMatcherScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     val colors = matchResult?.dominantColors ?: emptyList()
-                    if (colors.isEmpty()) {
+                    if (colors.isEmpty() && scannedGarmentUri == null) {
                         Text(
                             text = "Tap 'Scan ${selectedCategory.displayName.substringBefore("&").trim()}' or pick an item to evaluate harmony.",
                             fontSize = 12.sp,
@@ -554,22 +564,74 @@ fun OutfitMatcherScreen(
                         )
                     } else {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            colors.forEach { swatch ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(swatch.color)
-                                            .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                            // Side-by-side uploaded dress/garment preview (in-memory only, zero disk cache)
+                            if (scannedGarmentUri != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(108.dp)
+                                        .height(144.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { showFullGarmentPreview = true }
+                                        .testTag("img_scanned_garment")
+                                ) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(scannedGarmentUri)
+                                            .diskCachePolicy(CachePolicy.DISABLED)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = "Uploaded Garment Preview",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Column {
-                                        Text(text = swatch.name, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text(text = swatch.hex, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xAA000000),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ZoomIn,
+                                            contentDescription = "Expand Dress Preview",
+                                            tint = Color.White,
+                                            modifier = Modifier
+                                                .padding(4.dp)
+                                                .size(14.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Extracted dominant colors displayed cleanly alongside the garment
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                colors.forEach { swatch ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(swatch.color)
+                                                .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(text = swatch.name, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(text = swatch.hex, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                 }
                             }
@@ -765,5 +827,44 @@ fun OutfitMatcherScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    // Expanded Dress / Garment Preview Dialog
+    if (showFullGarmentPreview && scannedGarmentUri != null) {
+        AlertDialog(
+            onDismissRequest = { showFullGarmentPreview = false },
+            title = {
+                Text(
+                    text = garmentNameInput.ifBlank { "Uploaded Garment" },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 240.dp, max = 420.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(scannedGarmentUri)
+                            .diskCachePolicy(CachePolicy.DISABLED)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "Full Garment Preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFullGarmentPreview = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }

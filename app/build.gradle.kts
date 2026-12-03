@@ -13,7 +13,7 @@ android {
 
   defaultConfig {
     applicationId = "com.example.stylesense"
-    minSdk = 26 // API 26+ required for java.time, MediaStore photo picker
+    minSdk = 28 // API 28+ aligned with Proposal Section 1.11
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
@@ -59,6 +59,9 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+  androidResources {
+    noCompress += listOf("tflite", "task")
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
@@ -89,9 +92,12 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
+  implementation(libs.sqlcipher.android)
+  implementation(libs.androidx.sqlite.ktx)
   implementation(libs.hilt.android)
   implementation(libs.androidx.hilt.navigation.compose)
-  implementation(libs.google.mediapipe.tasks.vision)  // Retained: face-mesh overlay uses MediaPipe typedefs; remove if dropping overlay entirely
+  implementation(libs.google.mediapipe.tasks.vision)
+  implementation(libs.tensorflow.lite)
   implementation(libs.coil.compose)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)

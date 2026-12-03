@@ -123,6 +123,17 @@ object ColorSpaceConverter {
     }
 
     /**
+     * Computes differential Erythema Index (Dawson et al., 1980 / Yamamoto et al., 2008):
+     * EI = 100 * [log10(1 / R_green) - log10(1 / R_red)]
+     * Isolates hemoglobin microvascular perfusion while subtracting melanin baseline absorption.
+     */
+    fun calculateErythemaIndex(gNorm: Float, rNorm: Float): Float {
+        val safeG = max(0.01f, min(1.0f, gNorm))
+        val safeR = max(0.01f, min(1.0f, rNorm))
+        return (100.0 * (log10(1.0 / safeG) - log10(1.0 / safeR))).toFloat().coerceIn(0f, 200f)
+    }
+
+    /**
      * Computes Undertone Hue Angle h_ab = atan2(b*, a*) in degrees [0, 360)
      */
     fun calculateHueAngle(a: Float, b: Float): Float {

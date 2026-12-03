@@ -118,9 +118,9 @@ object IlluminantNormalizer {
         var totalR = 0.0
         var totalG = 0.0
         var totalB = 0.0
-        var validPixelCount = 0
+        var totalWeight = 0.0
 
-        // 1. Identify luminance thresholds to discard specular gloss/highlights
+        // 1. Identify luminance thresholds to discard specular gloss/highlights (L* > 92 ≈ lum > 232)
         val lumArray = DoubleArray(pixels.size)
         for (i in pixels.indices) {
             val p = pixels[i]
@@ -133,13 +133,13 @@ object IlluminantNormalizer {
         // Calculate median luminance
         val sortedLum = lumArray.clone().apply { sort() }
         val medianLum = sortedLum[sortedLum.size / 2]
-        val specularThreshold = min(240.0, medianLum * 1.35)
+        val specularThreshold = min(232.0, medianLum * 1.35)
         val shadowThreshold = max(20.0, medianLum * 0.45)
 
         // 2. Bilateral spatial-range weighting to extract true diffuse pigment
         for (i in pixels.indices) {
             val lum = lumArray[i]
-            // Skip specular highlights and deep occlusion shadows
+            // Skip specular highlights (L* > 92) and deep occlusion shadows
             if (lum > specularThreshold || lum < shadowThreshold) continue
 
             val p = pixels[i]
@@ -154,10 +154,10 @@ object IlluminantNormalizer {
             totalR += r * weight
             totalG += g * weight
             totalB += b * weight
-            validPixelCount++
+            totalWeight += weight
         }
 
-        if (validPixelCount == 0) {
+        if (totalWeight <= 1e-6) {
             // Fallback to average
             var sumR = 0
             var sumG = 0
@@ -171,9 +171,9 @@ object IlluminantNormalizer {
             return Triple(sumR / count, sumG / count, sumB / count)
         }
 
-        val rFinal = (totalR / validPixelCount).roundToInt().coerceIn(0, 255)
-        val gFinal = (totalG / validPixelCount).roundToInt().coerceIn(0, 255)
-        val bFinal = (totalB / validPixelCount).roundToInt().coerceIn(0, 255)
+        val rFinal = (totalR / totalWeight).roundToInt().coerceIn(0, 255)
+        val gFinal = (totalG / totalWeight).roundToInt().coerceIn(0, 255)
+        val bFinal = (totalB / totalWeight).roundToInt().coerceIn(0, 255)
 
         return Triple(rFinal, gFinal, bFinal)
     }

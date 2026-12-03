@@ -259,9 +259,15 @@ fun TelemetryHud(
                     )
                 }
 
+                val statusText = when {
+                    metrics == null -> "Live Sensor"
+                    metrics.inferenceLatencyMs > 0f -> String.format(Locale.US, "INT8 • %.1f ms", metrics.inferenceLatencyMs)
+                    metrics.meshTelemetry?.usedMediaPipe == true -> "468-Pt Mesh"
+                    else -> "Calibrated"
+                }
                 Text(
-                    text = if (metrics != null) "Calibrated" else "Live Sensor",
-                    color = Color.White.copy(alpha = 0.5f),
+                    text = statusText,
+                    color = Color.White.copy(alpha = 0.65f),
                     fontSize = 10.sp
                 )
             }

@@ -143,6 +143,10 @@ object CapsuleOptimizerEngine {
             }
         }.toMutableList()
 
+        // Precompute item-season harmony and silhouette compatibility once (O(N)) for < 15ms execution
+        val harmonyCache = available.associate { it.id to evaluateItemHarmony(it, season) }
+        val silhouetteCache = available.associate { it.id to getSilhouetteCompatibility(it.cutTag, silhouette) }
+
         while (selected.size < maxItems && available.isNotEmpty()) {
             var bestItem: CapsuleItem? = null
             var maxGain = -Float.MAX_VALUE
@@ -150,7 +154,7 @@ object CapsuleOptimizerEngine {
             var bestSilhouette = 0f
             var bestVersatility = 0f
 
-            val currentScore = evaluateObjective(selected, season, silhouette)
+            val currentScore = evaluateObjective(selected, season, silhouette, maxItems, harmonyCache, silhouetteCache)
 
             for (candidate in available) {
                 val candidateCategory = candidate.category
@@ -161,7 +165,7 @@ object CapsuleOptimizerEngine {
                 }
 
                 val trialSet = selected + candidate
-                val trialScore = evaluateObjective(trialSet, season, silhouette)
+                val trialScore = evaluateObjective(trialSet, season, silhouette, maxItems, harmonyCache, silhouetteCache)
                 val gain = trialScore - currentScore
 
                 if (gain > maxGain) {
@@ -169,8 +173,8 @@ object CapsuleOptimizerEngine {
                     bestItem = candidate
 
                     // Component breakdowns
-                    bestHarmony = evaluateItemHarmony(candidate, season)
-                    bestSilhouette = getSilhouetteCompatibility(candidate.cutTag, silhouette) * 100f
+                    bestHarmony = harmonyCache[candidate.id] ?: evaluateItemHarmony(candidate, season)
+                    bestSilhouette = (silhouetteCache[candidate.id] ?: getSilhouetteCompatibility(candidate.cutTag, silhouette)) * 100f
                     bestVersatility = evaluateItemVersatility(candidate, selected) * 100f
                 }
             }
@@ -195,7 +199,7 @@ object CapsuleOptimizerEngine {
             }
         }
 
-        val finalScore = evaluateObjective(selected, season, silhouette)
+        val finalScore = evaluateObjective(selected, season, silhouette, selected.size.coerceAtLeast(1), harmonyCache, silhouetteCache)
         val counts = selected.groupBy { it.category }.mapValues { it.value.size }
 
         return CapsuleResult(
@@ -209,28 +213,35 @@ object CapsuleOptimizerEngine {
         )
     }
 
+    /**
+     * Evaluates monotone submodular objective F(S) = w1*H_Matsuda(S) + w2*C_Silhouette(S) + w3*V_Versatility(S).
+     * H_Matsuda and C_Silhouette are normalized additive modular sums over capacity K (preserving monotonicity),
+     * while V_Versatility provides strictly diminishing returns across category coverage and cardinality.
+     */
     private fun evaluateObjective(
         set: List<CapsuleItem>,
         season: SeasonType,
-        silhouette: BodySilhouette
+        silhouette: BodySilhouette,
+        capacity: Int = 10,
+        harmonyCache: Map<String, Float> = emptyMap(),
+        silhouetteCache: Map<String, Float> = emptyMap()
     ): Float {
         if (set.isEmpty()) return 0f
+        val normCap = capacity.coerceAtLeast(1).toFloat()
 
-        // 1. H_Matsuda(S): Average color harmony score across items
-        val avgHarmony = set.map { evaluateItemHarmony(it, season) / 100f }.average().toFloat()
+        // 1. H_Matsuda(S): Non-negative modular sum of season palette resonance (scaled by capsule capacity K)
+        val sumHarmony = set.sumOf { ((harmonyCache[it.id] ?: evaluateItemHarmony(it, season)) / 100f).toDouble() }.toFloat() / normCap
 
-        // 2. C_Silhouette(S): Average silhouette cut compatibility score from Table O.1
-        val avgSilhouette = set.map { getSilhouetteCompatibility(it.cutTag, silhouette) }.average().toFloat()
+        // 2. C_Silhouette(S): Non-negative modular sum of Table O.1 silhouette cut compatibility (scaled by K)
+        val sumSilhouette = set.sumOf { (silhouetteCache[it.id] ?: getSilhouetteCompatibility(it.cutTag, silhouette)).toDouble() }.toFloat() / normCap
 
-        // 3. V_Versatility(S): Submodular diminishing returns on category diversity and color variance
+        // 3. V_Versatility(S): Concave submodular diminishing returns on category diversity & cardinality
         val categoryCount = set.map { it.category }.distinct().size
-        val categoryDiversityBonus = (categoryCount / 4.0f).coerceIn(0f, 1f)
-
-        // Diminishing returns on set size using concave square-root utility
-        val cardinalityUtility = sqrt(set.size.toFloat() / 10f)
+        val categoryDiversityBonus = (categoryCount / 5.0f).coerceIn(0f, 1f)
+        val cardinalityUtility = sqrt((set.size.toFloat() / normCap).coerceIn(0f, 1f))
         val versatility = (categoryDiversityBonus * 0.6f + cardinalityUtility * 0.4f).coerceIn(0f, 1f)
 
-        return W1_MATSUDA * avgHarmony + W2_SILHOUETTE * avgSilhouette + W3_VERSATILITY * versatility
+        return W1_MATSUDA * sumHarmony + W2_SILHOUETTE * sumSilhouette + W3_VERSATILITY * versatility
     }
 
     private fun evaluateItemHarmony(item: CapsuleItem, season: SeasonType): Float {
@@ -276,8 +287,9 @@ object CapsuleOptimizerEngine {
     }
 
     /**
-     * Baseline catalogue V of N = 60 curated items (15 Tops, 15 Bottoms, 15 Outerwear, 15 Accessories)
-     * as specified in Section 3.4.8 and Appendix O.
+     * Baseline catalogue V comprising 60 base unisex descriptors (15 Tops, 15 Bottoms, 15 Outerwear, 15 Accessories)
+     * plus 35 gender-tailored pieces (10 Dresses, 25 Men's suiting/shirting/tailoring) = 95 curated descriptors,
+     * extending Section 3.4.8 and Appendix O.
      */
     val baselineCatalogue: List<CapsuleItem> by lazy {
         val list = mutableListOf<CapsuleItem>()

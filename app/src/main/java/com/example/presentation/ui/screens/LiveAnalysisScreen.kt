@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +72,8 @@ fun LiveAnalysisScreen(
     val currentLux by activeCameraManager.ambientLuxSensor.currentLux.collectAsStateWithLifecycle()
     val isLuxAdequate by activeCameraManager.ambientLuxSensor.isLuxAdequate.collectAsStateWithLifecycle()
     var showWhitePaperModal by remember { mutableStateOf(false) }
-    var whitePaperCalibrated by remember { mutableStateOf(false) }
+    var whitePaperCalibrated by remember { mutableStateOf(IlluminantNormalizer.customCalibrationGains != null) }
+    var calibrationFeedback by remember { mutableStateOf<String?>(null) }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -340,6 +341,83 @@ fun LiveAnalysisScreen(
                 }
             }
 
+            // Hardware Lux Gate (< 150 lx), Multi-Face / Head-Pose (> 15°), & Uncertainty Deferral Banners
+            val meshInfo = liveMetrics?.meshTelemetry
+            if (!isLuxAdequate && cameraErrorMessage == null) {
+                Surface(
+                    color = Color(0xDDC53030),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 110.dp, start = 16.dp, end = 16.dp)
+                        .testTag("low_light_gate_banner")
+                ) {
+                    Text(
+                        text = "Capture blocked below 150 lx (${currentLux.toInt()} lx). Face brighter light or use Manual Sliders.",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            } else if (meshInfo != null && meshInfo.faceCount > 1 && cameraErrorMessage == null) {
+                Surface(
+                    color = Color(0xDDD97706),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 110.dp, start = 16.dp, end = 16.dp)
+                        .testTag("multi_face_warning_banner")
+                ) {
+                    Text(
+                        text = "Multiple faces detected (${meshInfo.faceCount}). Frame one face only for accurate colorimetry.",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            } else if (meshInfo != null && !meshInfo.isPoseValid && cameraErrorMessage == null) {
+                Surface(
+                    color = Color(0xDDD97706),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 110.dp, start = 16.dp, end = 16.dp)
+                        .testTag("head_pose_warning_banner")
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "Hold face level (< 15° tilt; currently %.0f°).", meshInfo.headTiltDegrees),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            } else if (classification?.isUncertain == true && !whitePaperCalibrated && cameraErrorMessage == null) {
+                Surface(
+                    color = Color(0xDD2B6CB0),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 110.dp, start = 16.dp, end = 16.dp)
+                        .clickable { showWhitePaperModal = true }
+                        .testTag("uncertainty_deferral_banner")
+                ) {
+                    Text(
+                        text = "Mixed lighting / boundary uncertainty (p < 0.65). Tap to calibrate with white paper.",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
             // If camera hardware failed or is missing (common in browser streaming emulators), show a helpful fallback panel
             if (cameraErrorMessage != null) {
                 Surface(
@@ -496,23 +574,25 @@ fun LiveAnalysisScreen(
                     ) {
                         Button(
                             onClick = onConfirmAnalysis,
+                            enabled = isLuxAdequate,
                             modifier = Modifier
                                 .weight(2f)
                                 .height(44.dp)
                                 .testTag("btn_lock_palette"),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF7209B7)
+                                containerColor = Color(0xFF7209B7),
+                                disabledContainerColor = Color(0x88555555)
                             )
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = if (isLuxAdequate) Icons.Default.Check else Icons.Default.Warning,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "View Palette",
+                                text = if (isLuxAdequate) "View Palette" else "Low Light (<150 lx)",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -568,24 +648,26 @@ fun LiveAnalysisScreen(
                     // Portrait Layout
                     Button(
                         onClick = onConfirmAnalysis,
+                        enabled = isLuxAdequate,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
                             .testTag("btn_lock_palette"),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF7209B7)
+                            containerColor = Color(0xFF7209B7),
+                            disabledContainerColor = Color(0x88555555)
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = if (isLuxAdequate) Icons.Default.Check else Icons.Default.Warning,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Confirm & View Palette",
-                            fontSize = 15.sp,
+                            text = if (isLuxAdequate) "Confirm & View Palette" else "Low Light (< 150 lx) — Move to Brighter Light",
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -743,7 +825,7 @@ fun LiveAnalysisScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Adjusts color balance so skin tone detection remains consistent under any lighting conditions.",
+                                text = calibrationFeedback ?: "Samples empirical white-point RGB gains from the center of the camera frame in volatile RAM.",
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(12.dp),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -754,20 +836,46 @@ fun LiveAnalysisScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            // Apply D65 daylight reference gains (IEC 61966-2-1 sRGB white point)
-                            // These neutral gains center the white point without artificially warming or cooling.
-                            // If a bitmap from the preview were available, use IlluminantNormalizer.calibrateWithWhitePaper(bitmap).
-                            IlluminantNormalizer.customCalibrationGains = Triple(1.00f, 1.00f, 1.00f)
-                            whitePaperCalibrated = true
-                            showWhitePaperModal = false
+                            val frameBitmap = previewViewRef?.bitmap
+                            if (frameBitmap != null) {
+                                val gains = IlluminantNormalizer.calibrateWithWhitePaper(frameBitmap)
+                                frameBitmap.eraseColor(0)
+                                frameBitmap.recycle()
+                                calibrationFeedback = String.format(
+                                    Locale.US,
+                                    "Calibrated RGB gains: (%.2f, %.2f, %.2f)",
+                                    gains.first, gains.second, gains.third
+                                )
+                                whitePaperCalibrated = true
+                                showWhitePaperModal = false
+                            } else {
+                                IlluminantNormalizer.customCalibrationGains = null
+                                calibrationFeedback = "Camera frame unavailable — using automatic Planckian D65 adaptation."
+                                whitePaperCalibrated = false
+                                showWhitePaperModal = false
+                            }
                         }
                     ) {
-                        Text("Apply Calibration")
+                        Text("Sample & Calibrate")
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showWhitePaperModal = false }) {
-                        Text("Cancel")
+                    Row {
+                        if (whitePaperCalibrated) {
+                            TextButton(
+                                onClick = {
+                                    IlluminantNormalizer.customCalibrationGains = null
+                                    whitePaperCalibrated = false
+                                    calibrationFeedback = null
+                                    showWhitePaperModal = false
+                                }
+                            ) {
+                                Text("Reset Auto")
+                            }
+                        }
+                        TextButton(onClick = { showWhitePaperModal = false }) {
+                            Text("Cancel")
+                        }
                     }
                 }
             )

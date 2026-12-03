@@ -35,9 +35,15 @@
 # ── CameraX ───────────────────────────────────────────────────────────────────
 -dontwarn androidx.camera.**
 
-# ── MediaPipe ─────────────────────────────────────────────────────────────────
+# ── MediaPipe & TensorFlow Lite ───────────────────────────────────────────────
 -keep class com.google.mediapipe.** { *; }
 -dontwarn com.google.mediapipe.**
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
+
+# ── SQLCipher AES-256 ─────────────────────────────────────────────────────────
+-keep class net.zetetic.** { *; }
+-dontwarn net.zetetic.**
 
 # ── Android / Reflection ─────────────────────────────────────────────────────
 -keepclassmembers class * implements android.os.Parcelable {

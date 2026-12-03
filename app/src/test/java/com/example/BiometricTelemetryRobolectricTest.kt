@@ -128,6 +128,15 @@ class BiometricTelemetryRobolectricTest {
         assertTrue("Extracted red ($r) must track true diffuse pigment (~192)", abs(r - 192) <= 3)
         assertTrue("Extracted green ($g) must track true diffuse pigment (~142)", abs(g - 142) <= 3)
         assertTrue("Extracted blue ($b) must track true diffuse pigment (~112)", abs(b - 112) <= 3)
+
+        // Verify weighted average divides by totalWeight rather than raw pixel count on non-uniform patches
+        val variedPatch = IntArray(40) { idx ->
+            if (idx < 20) Color.rgb(200, 150, 120) else Color.rgb(175, 130, 102)
+        }
+        val (vr, vg, vb) = IlluminantNormalizer.extractDiffusePigmentRgb(variedPatch, 10, 4)
+        assertTrue("Weighted red ($vr) must stay within [175, 200]", vr in 175..200)
+        assertTrue("Weighted green ($vg) must stay within [130, 150]", vg in 130..150)
+        assertTrue("Weighted blue ($vb) must stay within [102, 120]", vb in 102..120)
     }
 
     @Test
@@ -143,5 +152,16 @@ class BiometricTelemetryRobolectricTest {
         luxSensor.startListening()
         luxSensor.stopListening()
         assertTrue(luxSensor.isLuxAdequate.value)
+    }
+
+    @Test
+    fun bundledAssets_faceLandmarkerAndInt8Tflite_existWithinSizeBudget() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val faceMeshBytes = context.assets.open("face_landmarker.task").use { it.readBytes().size }
+        val tfliteBytes = context.assets.open("stylesense_season_int8.tflite").use { it.readBytes().size }
+
+        assertTrue("face_landmarker.task must be > 1 MB", faceMeshBytes > 1_000_000)
+        assertTrue("stylesense_season_int8.tflite must be non-empty", tfliteBytes > 100_000)
+        assertTrue("INT8 TFLite model must fit <= 4.2 MB budget", tfliteBytes <= 4.2 * 1024 * 1024)
     }
 }

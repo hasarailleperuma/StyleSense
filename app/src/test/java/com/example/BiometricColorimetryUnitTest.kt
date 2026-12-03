@@ -244,15 +244,29 @@ class BiometricColorimetryUnitTest {
     @Test
     fun classifyManual_returnsNormalizedScoresAndValidGroupTransitions() {
         val spring = SeasonClassifier.classifyManual(0.75f, 0.15f, 0.75f, 0.45f)
-        val summer = SeasonClassifier.classifyManual(-0.70f, 0.20f, 0.40f, 0.35f)
+        val summer = SeasonClassifier.classifyManual(-0.70f, 0.20f, 0.30f, 0.35f)
         val autumn = SeasonClassifier.classifyManual(0.80f, 0.72f, 0.50f, 0.70f)
-        val deepCool = SeasonClassifier.classifyManual(-0.80f, 0.78f, 0.90f, 0.95f)
+        val winter = SeasonClassifier.classifyManual(-0.85f, 0.78f, 0.90f, 0.95f)
 
         assertEquals(SeasonGroup.SPRING, spring.topSeason.group)
         assertEquals(SeasonGroup.SUMMER, summer.topSeason.group)
         assertEquals(SeasonGroup.AUTUMN, autumn.topSeason.group)
-        assertTrue(deepCool.warmthScore < 0f)
-        assertTrue(deepCool.confidence in 0.72f..0.98f)
+        assertEquals(SeasonGroup.WINTER, winter.topSeason.group)
+        assertTrue(winter.warmthScore < 0f)
+        assertTrue(winter.confidence in 0.72f..0.98f)
         assertTrue(abs(autumn.warmthScore) > 0f)
+    }
+
+    @Test
+    fun classifyBiometrics_fusesTfliteProbabilitiesAndExposesUncertaintyFlag() {
+        val neuralProbs = FloatArray(SeasonType.entries.size) { 0.01f }
+        neuralProbs[SeasonType.DEEP_AUTUMN.ordinal] = 0.89f
+        val metrics = buildSyntheticMetrics(
+            l = 42f, a = 14f, b = 18f, melaninIndex = 58f, contrastRatio = 2.1f
+        ).copy(tfliteSeasonProbs = neuralProbs)
+
+        val result = SeasonClassifier.classifyBiometrics(metrics)
+        assertEquals(SeasonType.DEEP_AUTUMN, result.topSeason)
+        assertEquals(false, result.isUncertain)
     }
 }

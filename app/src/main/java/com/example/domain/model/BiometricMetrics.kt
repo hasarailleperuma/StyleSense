@@ -42,6 +42,29 @@ data class LabColor(
     }
 }
 
+data class NormBox(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+) : Serializable {
+    val width: Float get() = (right - left).coerceAtLeast(0.02f)
+    val height: Float get() = (bottom - top).coerceAtLeast(0.02f)
+}
+
+data class FacialMeshTelemetry(
+    val landmarkPoints: List<Pair<Float, Float>>,
+    val faceOvalBox: NormBox,
+    val leftCheekBox: NormBox,
+    val rightCheekBox: NormBox,
+    val underEyeBox: NormBox,
+    val foreheadBox: NormBox,
+    val faceCount: Int = 1,
+    val headTiltDegrees: Float = 0f,
+    val isPoseValid: Boolean = true,
+    val usedMediaPipe: Boolean = false
+) : Serializable
+
 data class BiometricMetrics(
     val itaDegrees: Float,
     val melaninIndex: Float,
@@ -56,7 +79,18 @@ data class BiometricMetrics(
     val featureTensor512: FloatArray,
     val itaClassification: String,
     val undertoneDescription: String,
-    val contrastRatio: Float
+    val contrastRatio: Float,
+    val foreheadLab: LabColor = skinLab,
+    val cheekMelaninIndex: Float = melaninIndex,
+    val underEyeMelaninIndex: Float = melaninIndex,
+    val cheekErythemaIndex: Float = erythemaIndex,
+    val underEyeErythemaIndex: Float = erythemaIndex,
+    val deltaPeriorbitalIta: Float = 0f,
+    val deltaPeriorbitalErythema: Float = 0f,
+    val meshTelemetry: FacialMeshTelemetry? = null,
+    val tfliteSeasonProbs: FloatArray? = null,
+    val inferenceLatencyMs: Float = 0f,
+    val classifierBackend: String = "Biophysical Centroid"
 ) : Serializable {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

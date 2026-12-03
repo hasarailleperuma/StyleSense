@@ -196,6 +196,7 @@ class MainActivity : Hilt_MainActivity() {
                                         selectedOccasion = uiState.selectedOccasion,
                                         matchResult = uiState.outfitMatchResult,
                                         scannedGarment = uiState.scannedGarment,
+                                        scannedGarmentUri = uiState.scannedGarmentUri,
                                         activeSilhouette = uiState.activeSilhouette,
                                         onSelectSilhouette = { sil ->
                                             viewModel.selectSilhouette(sil)

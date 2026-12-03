@@ -124,7 +124,7 @@ fun SeasonResultScreen(
                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.testTag("chip_season_")
+                    modifier = Modifier.testTag("chip_season_${s.name.lowercase()}")
                 )
             }
         }
@@ -346,6 +346,19 @@ fun SeasonResultScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Proposal Sec 3.4.7: Undertone Chromatic Axis Gauge (Cool ↔ Neutral ↔ Warm)
+                    UndertoneAxisGauge(
+                        itaDegrees = liveMetrics.itaDegrees,
+                        warmthScore = classification?.warmthScore ?: ((liveMetrics.undertoneHueAngle - 54f) / 14f).coerceIn(-1f, 1f)
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Proposal Sec 3.4.7: Malar Cheek vs Sub-Ocular Under-Eye Differential Contrast Bars
+                    PeriorbitalContrastBars(metrics = liveMetrics)
                 } else {
                     Text(
                         text = "Warmth: ${if ((classification?.warmthScore ?: 0f) > 0) "Warm Golden" else "Cool Rosy"} • Depth: ${if ((classification?.lightnessScore ?: 0.5f) > 0.5f) "Light" else "Deep"} • Silhouette: ${silhouette?.name?.replace("_", " ") ?: "Hourglass"}",
@@ -755,5 +768,147 @@ private fun DimensionPill(
             Text(text = label, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(text = value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
         }
+    }
+}
+
+@Composable
+private fun UndertoneAxisGauge(
+    itaDegrees: Float,
+    warmthScore: Float
+) {
+    val normalizedPos = ((warmthScore + 1f) / 2f).coerceIn(0.04f, 0.96f)
+    Column(modifier = Modifier.fillMaxWidth().testTag("undertone_axis_gauge")) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Undertone Chromatic Axis",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = String.format(Locale.US, "ITA° %+.1f°", itaDegrees),
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(14.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF4CC9F0), Color(0xFFD8D0E5), Color(0xFFFFB703))
+                        )
+                    )
+            )
+            val markerOffset = maxWidth * normalizedPos - 7.dp
+            Box(
+                modifier = Modifier
+                    .offset(x = markerOffset.coerceAtLeast(0.dp))
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Cool Rosy", fontSize = 9.sp, color = Color(0xFF4CC9F0))
+            Text("Neutral", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Warm Golden", fontSize = 9.sp, color = Color(0xFFFFB703))
+        }
+    }
+}
+
+@Composable
+private fun PeriorbitalContrastBars(metrics: BiometricMetrics) {
+    Column(modifier = Modifier.fillMaxWidth().testTag("periorbital_contrast_bars")) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Malar Cheek vs. Sub-Ocular Contrast",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = String.format(Locale.US, "ΔITA %.1f°", metrics.deltaPeriorbitalIta),
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        RegionContrastBar(
+            label = "Cheek EI (Vascular)",
+            value = metrics.cheekErythemaIndex,
+            maxValue = 60f,
+            barColor = Color(0xFFFF85A1)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        RegionContrastBar(
+            label = "Under-Eye EI (0.5mm)",
+            value = metrics.underEyeErythemaIndex,
+            maxValue = 60f,
+            barColor = Color(0xFFB5179E)
+        )
+    }
+}
+
+@Composable
+private fun RegionContrastBar(
+    label: String,
+    value: Float,
+    maxValue: Float,
+    barColor: Color
+) {
+    val fraction = (value / maxValue).coerceIn(0.05f, 1f)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(126.dp)
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(barColor)
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = String.format(Locale.US, "%.1f", value),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = barColor,
+            modifier = Modifier.width(34.dp)
+        )
     }
 }

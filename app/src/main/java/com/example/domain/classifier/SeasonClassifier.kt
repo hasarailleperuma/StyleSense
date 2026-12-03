@@ -12,25 +12,32 @@ data class ClassificationResult(
     val warmthScore: Float, // -1.0 (pure cool) to +1.0 (pure warm)
     val lightnessScore: Float, // 0.0 (deep) to 1.0 (light)
     val chromaScore: Float, // 0.0 (muted) to 1.0 (vivid)
-    val contrastScore: Float // 0.0 (low) to 1.0 (high)
+    val contrastScore: Float, // 0.0 (low) to 1.0 (high)
+    val rawTopProbability: Float = confidence,
+    val isUncertain: Boolean = false
 )
 
 object SeasonClassifier {
 
+    /** Calibrated temperature-scaling deferral cutoff (Proposal Sec 3.4.5a & 3.4.6). */
+    const val UNCERTAINTY_THRESHOLD_TAU = 0.65f
+
     /**
-     * Classifies biometrics into 12 seasonal color categories based on colorimetry metrics.
+     * Classifies biometrics into 12 seasonal color categories based on colorimetry metrics
+     * including malar cheek and infraorbital under-eye differential contrast.
      */
     fun classifyBiometrics(metrics: BiometricMetrics): ClassificationResult {
         val tensor = metrics.featureTensor512
         val skinLab = metrics.skinLab
 
         // 1. Compute Primary Dimensions
-        // Warmth: Combines Undertone Hue Angle h_ab = atan2(b*, a*) and b* balance
-        // Warm > 0 (Golden/Peachy, h_ab > 55 deg), Cool < 0 (Rosy/Blue-Pink, h_ab < 53 deg)
+        // Warmth: Combines Undertone Hue Angle h_ab = atan2(b*, a*), b* balance, and periorbital erythema shift
+        // High sub-ocular erythema relative to malar cheeks nudges undertone cooler (vascular haemoglobin cue)
         val hAngle = if (metrics.undertoneHueAngle > 0f) metrics.undertoneHueAngle else atan2(skinLab.b, skinLab.a) * (180f / PI.toFloat())
         val hueWarmth = ((hAngle - 54f) / 14f).coerceIn(-1.0f, 1.0f)
         val bWarmth = ((skinLab.b - 13f) / 14f).coerceIn(-1.0f, 1.0f)
-        val warmth = (hueWarmth * 0.70f + bWarmth * 0.30f).coerceIn(-1.0f, 1.0f)
+        val underEyeWarmShift = (-metrics.deltaPeriorbitalErythema / 25f).coerceIn(-0.15f, 0.15f)
+        val warmth = (hueWarmth * 0.70f + bWarmth * 0.30f + underEyeWarmShift * 0.25f).coerceIn(-1.0f, 1.0f)
 
         // Lightness: L* and inverse Melanin Index (0.0 deep to 1.0 light)
         val miNorm = (metrics.melaninIndex.coerceIn(10f, 80f) - 10f) / 70f
@@ -79,9 +86,26 @@ object SeasonClassifier {
         }
 
         val probabilities = mutableMapOf<SeasonType, Float>()
-        for (i in logits.indices) {
-            val season = SeasonType.entries[i]
-            probabilities[season] = (exps[i] / sumExp).toFloat()
+        val tfliteProbs = metrics.tfliteSeasonProbs
+        if (tfliteProbs != null && tfliteProbs.size == SeasonType.entries.size) {
+            // Fuse on-device INT8 TFLite neural softmax (0.70) with biophysical centroid softmax (0.30)
+            var fusedSum = 0.0
+            val fused = DoubleArray(SeasonType.entries.size)
+            for (i in SeasonType.entries.indices) {
+                val centroidP = exps[i] / sumExp
+                val neuralP = tfliteProbs[i].toDouble().coerceIn(0.0, 1.0)
+                val mix = 0.70 * neuralP + 0.30 * centroidP
+                fused[i] = mix
+                fusedSum += mix
+            }
+            for (i in SeasonType.entries.indices) {
+                probabilities[SeasonType.entries[i]] = (fused[i] / max(1e-6, fusedSum)).toFloat()
+            }
+        } else {
+            for (i in logits.indices) {
+                val season = SeasonType.entries[i]
+                probabilities[season] = (exps[i] / sumExp).toFloat()
+            }
         }
 
         // Sort by highest probability
@@ -90,8 +114,12 @@ object SeasonClassifier {
         val secondEntry = sorted.getOrNull(1)
 
         val topSeason = topEntry.key
-        val confidence = (topEntry.value * 1.15f).coerceIn(0.72f, 0.98f) // Scaled confidence
+        val rawTopProbability = topEntry.value
+        val confidence = (rawTopProbability * 1.15f).coerceIn(0.72f, 0.98f) // Scaled confidence
         val secondarySeason = if ((secondEntry?.value ?: 0f) > 0.15f) secondEntry?.key else null
+        val marginToSecond = rawTopProbability - (secondEntry?.value ?: 0f)
+        // Deferral threshold τ = 0.65 (Proposal Sec 3.4.5a / 3.4.6): triggers when raw softmax is ambiguous or tight boundary
+        val isUncertain = rawTopProbability < UNCERTAINTY_THRESHOLD_TAU && marginToSecond < 0.12f
 
         return ClassificationResult(
             topSeason = topSeason,
@@ -101,7 +129,9 @@ object SeasonClassifier {
             warmthScore = warmth,
             lightnessScore = lightness,
             chromaScore = chroma,
-            contrastScore = contrast
+            contrastScore = contrast,
+            rawTopProbability = rawTopProbability,
+            isUncertain = isUncertain
         )
     }
 
@@ -114,15 +144,27 @@ object SeasonClassifier {
         eyeColorChroma: Float, // 0.0 (soft/hazel) to 1.0 (vivid)
         contrastLevel: Float   // 0.0 (low) to 1.0 (high)
     ): ClassificationResult {
-        // Construct synthetic metrics
-        val l = 85f - (skinDepth * 50f)
-        val a = if (skinToneWarmth > 0) 12f + skinToneWarmth * 6f else 8f
-        val b = if (skinToneWarmth > 0) 15f + skinToneWarmth * 12f else 3f - (abs(skinToneWarmth) * 5f)
+        val clampedWarmth = skinToneWarmth.coerceIn(-1f, 1f)
+        val clampedDepth = skinDepth.coerceIn(0f, 1f)
+        val clampedChroma = eyeColorChroma.coerceIn(0f, 1f)
+        val clampedContrast = contrastLevel.coerceIn(0f, 1f)
+
+        // Map perceptual warmth, depth, eye chroma, and contrast into synthetic D65 L*a*b* metrics
+        val l = 85f - (clampedDepth * 50f)
+        val chromaMagnitude = (0.25f + clampedChroma * 0.70f) * 45f
+        val hueDeg = if (clampedWarmth >= 0f) {
+            54f + clampedWarmth * 18f
+        } else {
+            54f - abs(clampedWarmth) * 24f
+        }
+        val hueRad = Math.toRadians(hueDeg.toDouble())
+        val a = (chromaMagnitude * cos(hueRad)).toFloat()
+        val b = (chromaMagnitude * sin(hueRad)).toFloat()
 
         val lab = com.example.domain.model.LabColor(l, a, b)
         val ita = com.example.domain.colorimetry.ColorSpaceConverter.calculateITA(l, b)
-        val mi = (skinDepth * 60f + 15f)
-        val ei = (25f + abs(skinToneWarmth) * 10f)
+        val mi = (clampedDepth * 60f + 15f)
+        val ei = (25f + abs(clampedWarmth) * 10f)
 
         val metrics = BiometricMetrics(
             itaDegrees = ita,
@@ -134,11 +176,11 @@ object SeasonClassifier {
             cheekLeftLab = lab,
             cheekRightLab = lab,
             underEyeLab = lab,
-            undertoneHueAngle = if (skinToneWarmth > 0) 65f else 42f,
+            undertoneHueAngle = hueDeg,
             featureTensor512 = FloatArray(512) { 0.5f },
             itaClassification = com.example.domain.colorimetry.ColorSpaceConverter.classifyITA(ita),
-            undertoneDescription = if (skinToneWarmth > 0.2f) "Warm Golden" else if (skinToneWarmth < -0.2f) "Cool Blue-Pink" else "Neutral",
-            contrastRatio = 1.0f + contrastLevel * 1.5f
+            undertoneDescription = if (clampedWarmth > 0.2f) "Warm Golden" else if (clampedWarmth < -0.2f) "Cool Blue-Pink" else "Neutral",
+            contrastRatio = 1.2f + clampedContrast * 1.8f
         )
 
         return classifyBiometrics(metrics)

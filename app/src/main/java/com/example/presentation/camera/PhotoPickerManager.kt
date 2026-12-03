@@ -18,7 +18,8 @@ object PhotoPickerManager {
      */
     suspend fun analyzeVolatileFacePhoto(
         context: Context,
-        uri: Uri
+        uri: Uri,
+        biometricProcessor: BiometricProcessor? = null
     ): Result<BiometricMetrics> = withContext(Dispatchers.IO) {
         try {
             val contentResolver = context.contentResolver
@@ -84,10 +85,12 @@ object PhotoPickerManager {
                 volatileBitmap
             }
 
-            // 5. Process biometric extraction
-            val metrics = BiometricProcessor.processVolatileBitmap(finalBitmap)
+            // 5. Process biometric extraction (uses MediaPipe 468 + INT8 TFLite when injected)
+            val metrics = biometricProcessor?.processVolatileBitmap(finalBitmap)
+                ?: BiometricProcessor.processVolatileBitmap(finalBitmap)
 
-            // 6. UK GDPR Article 9: Purge raw pixels from memory immediately
+            // 6. UK GDPR Article 9: Zero-fill and purge raw pixels from memory immediately
+            finalBitmap.eraseColor(0)
             finalBitmap.recycle()
 
             Result.success(metrics)
