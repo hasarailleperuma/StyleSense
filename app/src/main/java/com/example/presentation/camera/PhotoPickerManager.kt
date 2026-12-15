@@ -78,6 +78,7 @@ object PhotoPickerManager {
             val finalBitmap = if (!matrix.isIdentity) {
                 val rotated = Bitmap.createBitmap(volatileBitmap, 0, 0, volatileBitmap.width, volatileBitmap.height, matrix, true)
                 if (rotated != volatileBitmap) {
+                    volatileBitmap.eraseColor(0)
                     volatileBitmap.recycle()
                 }
                 rotated
