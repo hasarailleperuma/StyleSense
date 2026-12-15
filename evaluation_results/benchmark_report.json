@@ -1,0 +1,167 @@
+{
+  "dataset_audit": {
+    "total_verified_images": 1200,
+    "missing_files": 0,
+    "splits": {
+      "train": 840,
+      "val": 180,
+      "test": 180
+    },
+    "season_class_count": 12,
+    "monk_skin_tone_distribution": {
+      "1": 210,
+      "2": 98,
+      "3": 95,
+      "4": 103,
+      "5": 174,
+      "6": 201,
+      "7": 116,
+      "8": 73,
+      "9": 47,
+      "10": 83
+    },
+    "gender_distribution": {
+      "Female": 619,
+      "Male": 581
+    }
+  },
+  "ro2_illuminant_normalization": {
+    "2700K": {
+      "mean_uncorrected_delta_e00": 15.4559,
+      "mean_normalized_delta_e00": 3.6825,
+      "paired_t_statistic": 21.9431,
+      "paired_p_value": 1.243e-52
+    },
+    "4000K": {
+      "mean_uncorrected_delta_e00": 11.2929,
+      "mean_normalized_delta_e00": 1.3358,
+      "paired_t_statistic": 33.5396,
+      "paired_p_value": 4.193e-79
+    }
+  },
+  "ro3_ro4_ro5_models": {
+    "stylesense_dual_branch_int8_tflite": {
+      "top1_accuracy": 0.4667,
+      "macro_f1": 0.4568,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 54,
+          "accuracy": 0.5185
+        },
+        "MST_4_7_Medium": {
+          "n": 94,
+          "accuracy": 0.4043
+        },
+        "MST_8_10_Dark": {
+          "n": 32,
+          "accuracy": 0.5625
+        }
+      },
+      "disparate_impact_ratio": 0.7187,
+      "max_group_accuracy_gap": 0.1582,
+      "model_size_mb": 0.614,
+      "host_mean_latency_ms": 0.32,
+      "host_p95_latency_ms": 0.461
+    },
+    "ablation_cheek_only_logreg": {
+      "top1_accuracy": 0.4333,
+      "macro_f1": 0.4108,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 54,
+          "accuracy": 0.463
+        },
+        "MST_4_7_Medium": {
+          "n": 94,
+          "accuracy": 0.4149
+        },
+        "MST_8_10_Dark": {
+          "n": 32,
+          "accuracy": 0.4375
+        }
+      },
+      "disparate_impact_ratio": 0.8962,
+      "max_group_accuracy_gap": 0.0481
+    },
+    "ablation_multi_roi_12d_logreg": {
+      "top1_accuracy": 0.5167,
+      "macro_f1": 0.4995,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 54,
+          "accuracy": 0.5185
+        },
+        "MST_4_7_Medium": {
+          "n": 94,
+          "accuracy": 0.5106
+        },
+        "MST_8_10_Dark": {
+          "n": 32,
+          "accuracy": 0.5312
+        }
+      },
+      "disparate_impact_ratio": 0.9612,
+      "max_group_accuracy_gap": 0.0206
+    },
+    "baseline_decision_tree": {
+      "top1_accuracy": 0.6167,
+      "macro_f1": 0.6129,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 54,
+          "accuracy": 0.5741
+        },
+        "MST_4_7_Medium": {
+          "n": 94,
+          "accuracy": 0.6809
+        },
+        "MST_8_10_Dark": {
+          "n": 32,
+          "accuracy": 0.5
+        }
+      },
+      "disparate_impact_ratio": 0.7344,
+      "max_group_accuracy_gap": 0.1809
+    },
+    "baseline_hist_gradient_boosting": {
+      "top1_accuracy": 0.6,
+      "macro_f1": 0.6026,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 54,
+          "accuracy": 0.6667
+        },
+        "MST_4_7_Medium": {
+          "n": 94,
+          "accuracy": 0.6064
+        },
+        "MST_8_10_Dark": {
+          "n": 32,
+          "accuracy": 0.4688
+        }
+      },
+      "disparate_impact_ratio": 0.7031,
+      "max_group_accuracy_gap": 0.1979
+    },
+    "baseline_12d_photometric_mlp": {
+      "top1_accuracy": 0.6778,
+      "macro_f1": 0.6776,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 54,
+          "accuracy": 0.7407
+        },
+        "MST_4_7_Medium": {
+          "n": 94,
+          "accuracy": 0.6702
+        },
+        "MST_8_10_Dark": {
+          "n": 32,
+          "accuracy": 0.5938
+        }
+      },
+      "disparate_impact_ratio": 0.8016,
+      "max_group_accuracy_gap": 0.147
+    }
+  }
+}
