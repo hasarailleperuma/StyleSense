@@ -1,5 +1,6 @@
 ﻿package com.example.presentation.ui.screens
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -582,10 +583,13 @@ fun SeasonResultScreen(
         )
     }
 
-    // Export Palette Dialog
+    // Export Palette Dialog (FR-06: Anonymous Hex + Structured JSON Export)
     if (showExportDialog) {
         val allHexList = (season.palette.primaryColors + season.palette.accentColors + season.palette.neutralColors)
             .joinToString("\n") { "${it.name}: ${it.hex}" }
+        val anonymousJson = remember(season, silhouette, liveMetrics) {
+            PaletteExporter.buildAnonymousPaletteJson(season, silhouette, liveMetrics)
+        }
 
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
@@ -593,20 +597,35 @@ fun SeasonResultScreen(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "Digital swatch cards for in-store shopping & styling:\n\n$allHexList",
+                        text = "Anonymous palette & hex swatches (zero images or PII):\n\n$allHexList",
                         fontSize = 12.sp
                     )
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        clipboardManager.setText(AnnotatedString(allHexList))
-                        Toast.makeText(context, "Full palette copied to clipboard!", Toast.LENGTH_SHORT).show()
-                        showExportDialog = false
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_SUBJECT, "StyleSense ${season.title} Palette")
+                                putExtra(Intent.EXTRA_TEXT, anonymousJson)
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Export Anonymous Palette JSON"))
+                            showExportDialog = false
+                        }
+                    ) {
+                        Text("Share JSON")
                     }
-                ) {
-                    Text("Copy All Hex Codes")
+                    Button(
+                        onClick = {
+                            clipboardManager.setText(AnnotatedString(allHexList))
+                            Toast.makeText(context, "Full palette copied to clipboard!", Toast.LENGTH_SHORT).show()
+                            showExportDialog = false
+                        }
+                    ) {
+                        Text("Copy Hex")
+                    }
                 }
             },
             dismissButton = {
