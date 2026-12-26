@@ -68,7 +68,9 @@ object IlluminantNormalizer {
     }
 
     /**
-     * Von Kries chromatic adaptation to CIE Standard Illuminant D65 (6504K).
+     * CIE Bradford 3x3 chromatic adaptation to Standard Illuminant D65 (6504K) in linear sRGB/XYZ space.
+     * Uses Kang et al. (2002) Planckian locus chromaticity for source illuminant white point estimation
+     * and soft highlight compression to prevent 255-channel clipping under warm 2700K tungsten bulbs.
      */
     fun adaptToD65(r: Int, g: Int, b: Int, kelvin: Int): Triple<Int, Int, Int> {
         val custom = customCalibrationGains
@@ -78,30 +80,108 @@ object IlluminantNormalizer {
             val normB = (b * custom.third).roundToInt().coerceIn(0, 255)
             return Triple(normR, normG, normB)
         }
-        // Temperature response curve relative to D65
-        // Under warm incandescent (e.g. 2700K-3500K), R is inflated and B is deficient.
-        // Under cool fluorescent (>6500K), B is high and R is lower.
-        val factorR: Float
-        val factorG: Float
-        val factorB: Float
 
-        if (kelvin < 6500) {
-            val t = (6500 - kelvin) / 3800f // 0 at 6500K, 1 at 2700K
-            factorR = 1.0f - (0.28f * t)
-            factorG = 1.0f - (0.05f * t)
-            factorB = 1.0f + (0.42f * t)
-        } else {
-            val t = (kelvin - 6500) / 1000f
-            factorR = 1.0f + (0.08f * t)
-            factorG = 1.0f
-            factorB = 1.0f - (0.12f * t)
+        val t = kelvin.coerceIn(2700, 7500).toDouble()
+
+        // 1. Inverse sRGB companding (gamma -> linear light [0..1])
+        fun srgbToLinear(v: Int): Double {
+            val c = v.coerceIn(0, 255) / 255.0
+            return if (c > 0.04045) ((c + 0.055) / 1.055).pow(2.4) else c / 12.92
         }
 
-        val normR = (r * factorR).roundToInt().coerceIn(0, 255)
-        val normG = (g * factorG).roundToInt().coerceIn(0, 255)
-        val normB = (b * factorB).roundToInt().coerceIn(0, 255)
+        val rLin = srgbToLinear(r)
+        val gLin = srgbToLinear(g)
+        val bLin = srgbToLinear(b)
 
-        return Triple(normR, normG, normB)
+        // 2. Linear sRGB -> CIE XYZ (D65 reference matrix)
+        val x = rLin * 0.4124564 + gLin * 0.3575761 + bLin * 0.1804375
+        val y = rLin * 0.2126729 + gLin * 0.7151522 + bLin * 0.0721750
+        val z = rLin * 0.0193339 + gLin * 0.1191920 + bLin * 0.9503041
+
+        // 3. Source Planckian white point (Kang et al., 2002)
+        val (xs, ys) = planckianChromaticity(t)
+        val srcX = xs / ys
+        val srcY = 1.0
+        val srcZ = (1.0 - xs - ys) / ys
+
+        // Target CIE D65 2-degree standard observer white point
+        val dstX = 0.95047
+        val dstY = 1.00000
+        val dstZ = 1.08883
+
+        // 4. Bradford cone response transform M_B
+        val srcRho = 0.8951 * srcX + 0.2664 * srcY - 0.1614 * srcZ
+        val srcGam = -0.7502 * srcX + 1.7135 * srcY + 0.0367 * srcZ
+        val srcBet = 0.0389 * srcX - 0.0685 * srcY + 1.0296 * srcZ
+
+        val dstRho = 0.8951 * dstX + 0.2664 * dstY - 0.1614 * dstZ
+        val dstGam = -0.7502 * dstX + 1.7135 * dstY + 0.0367 * dstZ
+        val dstBet = 0.0389 * dstX - 0.0685 * dstY + 1.0296 * dstZ
+
+        val scaleRho = dstRho / max(1e-6, srcRho)
+        val scaleGam = dstGam / max(1e-6, srcGam)
+        val scaleBet = dstBet / max(1e-6, srcBet)
+
+        // Transform pixel XYZ -> Bradford cone -> scale -> inverse Bradford M_B^-1
+        val pRho = (0.8951 * x + 0.2664 * y - 0.1614 * z) * scaleRho
+        val pGam = (-0.7502 * x + 1.7135 * y + 0.0367 * z) * scaleGam
+        val pBet = (0.0389 * x - 0.0685 * y + 1.0296 * z) * scaleBet
+
+        val adX = 0.9869929 * pRho - 0.1470543 * pGam + 0.1599627 * pBet
+        val adY = 0.4323053 * pRho + 0.5183603 * pGam + 0.0492912 * pBet
+        val adZ = -0.0085287 * pRho + 0.0400428 * pGam + 0.9684867 * pBet
+
+        // 5. Adapted CIE XYZ -> Linear sRGB with soft highlight knee to avoid hard 255 clipping
+        var outR = 3.2404542 * adX - 1.5371385 * adY - 0.4985314 * adZ
+        var outG = -0.9692660 * adX + 1.8760108 * adY + 0.0415560 * adZ
+        var outB = 0.0556434 * adX - 0.2040259 * adY + 1.0572252 * adZ
+
+        // Preserve chromaticity ratio when any channel exceeds 1.0 (soft shoulder compression)
+        val maxCh = max(outR, max(outG, outB))
+        if (maxCh > 1.0) {
+            val kneeScale = (1.0 - 0.05 * exp(-(maxCh - 1.0))) / maxCh
+            outR *= kneeScale
+            outG *= kneeScale
+            outB *= kneeScale
+        }
+
+        fun linearToSrgb(c: Double): Int {
+            val clamped = c.coerceIn(0.0, 1.0)
+            val gamma = if (clamped <= 0.0031308) {
+                12.92 * clamped
+            } else {
+                1.055 * clamped.pow(1.0 / 2.4) - 0.055
+            }
+            return (gamma * 255.0).roundToInt().coerceIn(0, 255)
+        }
+
+        return Triple(linearToSrgb(outR), linearToSrgb(outG), linearToSrgb(outB))
+    }
+
+    /**
+     * Computes CIE 1931 (x, y) chromaticity coordinates for CCT T in Kelvin:
+     * - T <= 4000K: Kang et al. (2002) Planckian blackbody locus (tungsten/warm indoor)
+     * - T > 4000K: CIE 1931 Daylight locus (exact identity at CIE D65 = 6504K)
+     */
+    internal fun planckianChromaticity(kelvin: Double): Pair<Double, Double> {
+        val invT = 1000.0 / kelvin
+        val invT2 = invT * invT
+        val invT3 = invT2 * invT
+        return if (kelvin <= 4000.0) {
+            val x = -0.2661239 * invT3 - 0.2343589 * invT2 + 0.8776956 * invT + 0.179910
+            val x2 = x * x
+            val x3 = x2 * x
+            val y = if (kelvin <= 2222.0) {
+                -1.1063814 * x3 - 1.34811020 * x2 + 2.18555832 * x - 0.20219683
+            } else {
+                -0.9549476 * x3 - 1.37418593 * x2 + 2.09137015 * x - 0.16748867
+            }
+            x to y
+        } else {
+            val x = -4.6070 * invT3 + 2.9678 * invT2 + 0.09911 * invT + 0.244063
+            val y = -3.000 * x * x + 2.870 * x - 0.275
+            x to y
+        }
     }
 
     /**

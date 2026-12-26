@@ -179,6 +179,15 @@ class BiometricColorimetryUnitTest {
         val (coolerR, _, coolerB) = IlluminantNormalizer.adaptToD65(180, 140, 160, kelvin = 7400)
         assertTrue(coolerR > 180)
         assertTrue(coolerB < 160)
+
+        // At D65 (6504K), Bradford 3x3 adaptation is near-identity (< 2.0 ΔE00)
+        val refLab = ColorSpaceConverter.rgbToLab(196, 152, 128)
+        val (d65R, d65G, d65B) = IlluminantNormalizer.adaptToD65(196, 152, 128, kelvin = 6504)
+        val adaptedLab = ColorSpaceConverter.rgbToLab(d65R, d65G, d65B)
+        assertTrue(
+            "Bradford D65 self-adaptation should preserve skin color (< 2.0 ΔE00)",
+            ColorSpaceConverter.calculateDeltaE00(refLab, adaptedLab) < 2.0f
+        )
     }
 
     // ── 12-Season Biometric & Manual Classification Invariants ──────────────
