@@ -1,0 +1,80 @@
+{
+  "total_images": 1200,
+  "missing_files": 0,
+  "train_cv_pool_count": 804,
+  "locked_test_count": 396,
+  "exceeds_cochran_384": true,
+  "test_fraction": 0.33,
+  "cv_folds": 5,
+  "zero_subject_overlap_verified": true,
+  "season_balance_locked_test": {
+    "CLEAR_SPRING": 33,
+    "CLEAR_WINTER": 33,
+    "COOL_SUMMER": 33,
+    "COOL_WINTER": 33,
+    "DEEP_AUTUMN": 33,
+    "DEEP_WINTER": 33,
+    "LIGHT_SPRING": 33,
+    "LIGHT_SUMMER": 33,
+    "SOFT_AUTUMN": 33,
+    "SOFT_SUMMER": 33,
+    "WARM_AUTUMN": 33,
+    "WARM_SPRING": 33
+  },
+  "mst_balance_locked_test": {
+    "1": 61,
+    "2": 30,
+    "3": 38,
+    "4": 34,
+    "5": 59,
+    "6": 67,
+    "7": 41,
+    "8": 25,
+    "9": 16,
+    "10": 25
+  },
+  "numerical_eda_summary": {
+    "ita_degrees": {
+      "mean": 13.59,
+      "std": 42.74,
+      "min": -90.0,
+      "max": 90.0,
+      "iqr_outliers": 0
+    },
+    "melanin_index": {
+      "mean": 20.23,
+      "std": 12.73,
+      "min": 2.63,
+      "max": 78.33,
+      "iqr_outliers": 81
+    },
+    "erythema_index": {
+      "mean": -6.84,
+      "std": 8.55,
+      "min": -94.3,
+      "max": 22.61,
+      "iqr_outliers": 100
+    },
+    "L_star": {
+      "mean": 54.66,
+      "std": 14.67,
+      "min": 10.84,
+      "max": 89.16,
+      "iqr_outliers": 33
+    },
+    "a_star": {
+      "mean": 15.98,
+      "std": 7.34,
+      "min": -13.6,
+      "max": 54.93,
+      "iqr_outliers": 38
+    },
+    "b_star": {
+      "mean": 15.27,
+      "std": 9.07,
+      "min": -35.01,
+      "max": 61.43,
+      "iqr_outliers": 86
+    }
+  }
+}
