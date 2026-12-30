@@ -1,0 +1,462 @@
+{
+  "protocol": {
+    "train_cv_pool": 804,
+    "locked_test_size": 396,
+    "exceeds_cochran_384": true,
+    "deployed_tflite_asset": "app/src/main/assets/stylesense_season_int8.tflite",
+    "deployed_tflite_size_mb": 0.649
+  },
+  "modality_ablation": {
+    "A1_VisualOnly_CNN": {
+      "top1_accuracy": 0.1439,
+      "macro_f1": 0.1117,
+      "macro_precision": 0.1513,
+      "macro_recall": 0.1439,
+      "macro_roc_auc": 0.6474,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.1163
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.1343
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.2273
+        }
+      },
+      "disparate_impact_ratio": 0.5116,
+      "max_group_accuracy_gap": 0.111
+    },
+    "A2_Photometric_7D_NoUnderEye": {
+      "top1_accuracy": 0.6263,
+      "macro_f1": 0.6215,
+      "macro_precision": 0.6296,
+      "macro_recall": 0.6263,
+      "macro_roc_auc": 0.9453,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.7132
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.5672
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.6364
+        }
+      },
+      "disparate_impact_ratio": 0.7953,
+      "max_group_accuracy_gap": 0.146
+    },
+    "A3_Photometric_12D_Full": {
+      "top1_accuracy": 0.6187,
+      "macro_f1": 0.6154,
+      "macro_precision": 0.625,
+      "macro_recall": 0.6187,
+      "macro_roc_auc": 0.9441,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.6899
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.5672
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.6364
+        }
+      },
+      "disparate_impact_ratio": 0.8221,
+      "max_group_accuracy_gap": 0.1228
+    },
+    "A4_DualBranch_Concat_NoGate": {
+      "top1_accuracy": 0.5909,
+      "macro_f1": 0.587,
+      "macro_precision": 0.5916,
+      "macro_recall": 0.5909,
+      "macro_roc_auc": 0.9388,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.6744
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.5274
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.6212
+        }
+      },
+      "disparate_impact_ratio": 0.782,
+      "max_group_accuracy_gap": 0.1471
+    },
+    "A5_StyleSense_GatedAttn_INT8": {
+      "top1_accuracy": 0.5934,
+      "macro_f1": 0.5843,
+      "macro_precision": 0.5956,
+      "macro_recall": 0.5934,
+      "macro_roc_auc": 0.9353,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.7209
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.4975
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.6364
+        }
+      },
+      "disparate_impact_ratio": 0.6901,
+      "max_group_accuracy_gap": 0.2234
+    }
+  },
+  "illuminant_2700K_ablation": {
+    "2700K_Uncorrected": {
+      "top1_accuracy": 0.1212,
+      "macro_f1": 0.0459,
+      "macro_precision": 0.0292,
+      "macro_recall": 0.1212,
+      "macro_roc_auc": 0.5648,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.031
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.1095
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.3333
+        }
+      },
+      "disparate_impact_ratio": 0.093,
+      "max_group_accuracy_gap": 0.3023
+    },
+    "2700K_Bradford_Adapted": {
+      "top1_accuracy": 0.5682,
+      "macro_f1": 0.5603,
+      "macro_precision": 0.5683,
+      "macro_recall": 0.5682,
+      "macro_roc_auc": 0.9341,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.5891
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.5323
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.6364
+        }
+      },
+      "disparate_impact_ratio": 0.8365,
+      "max_group_accuracy_gap": 0.104
+    },
+    "D65_Reference": {
+      "top1_accuracy": 0.5934,
+      "macro_f1": 0.5843,
+      "macro_precision": 0.5956,
+      "macro_recall": 0.5934,
+      "macro_roc_auc": 0.9353,
+      "monk_groups": {
+        "MST_1_3_Light": {
+          "n": 129,
+          "accuracy": 0.7209
+        },
+        "MST_4_7_Medium": {
+          "n": 201,
+          "accuracy": 0.4975
+        },
+        "MST_8_10_Dark": {
+          "n": 66,
+          "accuracy": 0.6364
+        }
+      },
+      "disparate_impact_ratio": 0.6901,
+      "max_group_accuracy_gap": 0.2234
+    }
+  },
+  "key_deltas": {
+    "under_eye_biomarker_top1_gain_pp": -0.76,
+    "photometric_over_visual_only_top1_gain_pp": 44.95,
+    "bradford_2700K_top1_recovery_pp": 44.7
+  },
+  "deployed_int8_per_season_metrics": {
+    "LIGHT_SPRING": {
+      "precision": 0.6286,
+      "recall": 0.6667,
+      "f1_score": 0.6471,
+      "support": 33
+    },
+    "WARM_SPRING": {
+      "precision": 0.7273,
+      "recall": 0.4848,
+      "f1_score": 0.5818,
+      "support": 33
+    },
+    "CLEAR_SPRING": {
+      "precision": 0.4865,
+      "recall": 0.5455,
+      "f1_score": 0.5143,
+      "support": 33
+    },
+    "LIGHT_SUMMER": {
+      "precision": 0.6444,
+      "recall": 0.8788,
+      "f1_score": 0.7436,
+      "support": 33
+    },
+    "COOL_SUMMER": {
+      "precision": 0.6818,
+      "recall": 0.4545,
+      "f1_score": 0.5455,
+      "support": 33
+    },
+    "SOFT_SUMMER": {
+      "precision": 0.7273,
+      "recall": 0.7273,
+      "f1_score": 0.7273,
+      "support": 33
+    },
+    "SOFT_AUTUMN": {
+      "precision": 0.5385,
+      "recall": 0.4242,
+      "f1_score": 0.4746,
+      "support": 33
+    },
+    "WARM_AUTUMN": {
+      "precision": 0.5357,
+      "recall": 0.4545,
+      "f1_score": 0.4918,
+      "support": 33
+    },
+    "DEEP_AUTUMN": {
+      "precision": 0.575,
+      "recall": 0.697,
+      "f1_score": 0.6301,
+      "support": 33
+    },
+    "CLEAR_WINTER": {
+      "precision": 0.5319,
+      "recall": 0.7576,
+      "f1_score": 0.625,
+      "support": 33
+    },
+    "COOL_WINTER": {
+      "precision": 0.4545,
+      "recall": 0.303,
+      "f1_score": 0.3636,
+      "support": 33
+    },
+    "DEEP_WINTER": {
+      "precision": 0.6154,
+      "recall": 0.7273,
+      "f1_score": 0.6667,
+      "support": 33
+    }
+  },
+  "deployed_int8_confusion_matrix": {
+    "labels": [
+      "LIGHT_SPRING",
+      "WARM_SPRING",
+      "CLEAR_SPRING",
+      "LIGHT_SUMMER",
+      "COOL_SUMMER",
+      "SOFT_SUMMER",
+      "SOFT_AUTUMN",
+      "WARM_AUTUMN",
+      "DEEP_AUTUMN",
+      "CLEAR_WINTER",
+      "COOL_WINTER",
+      "DEEP_WINTER"
+    ],
+    "matrix": [
+      [
+        22,
+        1,
+        6,
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        3,
+        16,
+        4,
+        0,
+        4,
+        2,
+        1,
+        2,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        7,
+        0,
+        18,
+        0,
+        0,
+        0,
+        0,
+        8,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        29,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ],
+      [
+        1,
+        0,
+        0,
+        11,
+        15,
+        2,
+        1,
+        0,
+        0,
+        3,
+        0,
+        0
+      ],
+      [
+        2,
+        1,
+        0,
+        1,
+        2,
+        24,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+      ],
+      [
+        0,
+        2,
+        3,
+        0,
+        0,
+        0,
+        14,
+        0,
+        6,
+        2,
+        6,
+        0
+      ],
+      [
+        0,
+        1,
+        4,
+        0,
+        0,
+        0,
+        1,
+        15,
+        10,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        2,
+        3,
+        23,
+        1,
+        0,
+        2
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        25,
+        0,
+        7
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        7,
+        0,
+        0,
+        8,
+        10,
+        4
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        5,
+        3,
+        24
+      ]
+    ]
+  }
+}
